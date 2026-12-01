@@ -1,1 +1,1 @@
-# Social-media-management-Automation
+# Digtal-Marketing-Automation-Platform
