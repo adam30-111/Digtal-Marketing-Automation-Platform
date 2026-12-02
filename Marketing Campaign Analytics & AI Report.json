@@ -1,0 +1,198 @@
+{
+  "name": "Marketing Campaign Analytics & AI Report",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c375c19d-b199-4039-821f-9d696e501d11",
+      "name": "Start Report",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1phBP-lYWD3xHDsMBY5CL2igmzidGLUAMnx7evNKPhCo",
+          "mode": "list",
+          "cachedResultName": "campaigns_data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1phBP-lYWD3xHDsMBY5CL2igmzidGLUAMnx7evNKPhCo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "options": {}
+      },
+      "id": "ce7a6731-f2f0-4a8d-b953-a16a8acae45f",
+      "name": "Read Campaign Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yscpHWow1JqFqraI",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const LF = String.fromCharCode(10);\n\n// Safely turn values like \"1,200\", \"$980\", \"\", null into numbers\nfunction toNum(v) {\n  if (v === null || v === undefined || v === '') return 0;\n  if (typeof v === 'number') return isFinite(v) ? v : 0;\n  const n = parseFloat(String(v).replace(/[^0-9.-]/g, ''));\n  return isFinite(n) ? n : 0;\n}\n\n// Division that returns null instead of Infinity/NaN\nfunction safeDiv(a, b) {\n  return b > 0 ? a / b : null;\n}\n\nfunction fmt(v, digits, suffix) {\n  if (v === null || v === undefined) return 'N/A';\n  return v.toFixed(digits) + (suffix || '');\n}\n\nfunction emptyTotals() {\n  return { impressions: 0, clicks: 0, leads: 0, conversions: 0, spend: 0, rows: 0 };\n}\n\nfunction addRow(t, r) {\n  t.impressions += r.impressions;\n  t.clicks += r.clicks;\n  t.leads += r.leads;\n  t.conversions += r.conversions;\n  t.spend += r.spend;\n  t.rows += 1;\n}\n\nfunction withKpis(name, t) {\n  return {\n    name: name,\n    impressions: t.impressions,\n    clicks: t.clicks,\n    leads: t.leads,\n    conversions: t.conversions,\n    spend: Math.round(t.spend * 100) / 100,\n    ctr: safeDiv(t.clicks, t.impressions) === null ? null : safeDiv(t.clicks, t.impressions) * 100,\n    conversion_rate: safeDiv(t.conversions, t.clicks) === null ? null : safeDiv(t.conversions, t.clicks) * 100,\n    cpl: safeDiv(t.spend, t.leads),\n  };\n}\n\n// 1) Clean rows (skip fully empty lines)\nconst rows = $input.all()\n  .map(function (i) { return i.json; })\n  .filter(function (r) { return r && (r.campaign_name || r.channel); })\n  .map(function (r) {\n    return {\n      campaign_name: String(r.campaign_name || 'Unnamed campaign').trim(),\n      channel: String(r.channel || 'Unknown').trim(),\n      date: r.date ? String(r.date) : '',\n      impressions: toNum(r.impressions),\n      clicks: toNum(r.clicks),\n      leads: toNum(r.leads),\n      conversions: toNum(r.conversions),\n      spend: toNum(r.spend),\n    };\n  });\n\n// 2) Aggregate overall, per channel, per campaign\nconst overallT = emptyTotals();\nconst channelT = {};\nconst campaignT = {};\nfor (const r of rows) {\n  addRow(overallT, r);\n  if (!channelT[r.channel]) channelT[r.channel] = emptyTotals();\n  addRow(channelT[r.channel], r);\n  const key = r.campaign_name + ' (' + r.channel + ')';\n  if (!campaignT[key]) campaignT[key] = emptyTotals();\n  addRow(campaignT[key], r);\n}\n\nconst overall = withKpis('Overall', overallT);\nconst channels = Object.keys(channelT).map(function (k) { return withKpis(k, channelT[k]); });\nconst campaigns = Object.keys(campaignT).map(function (k) { return withKpis(k, campaignT[k]); });\n\nconst dates = rows.map(function (r) { return r.date; }).filter(Boolean).sort();\nconst period = dates.length ? dates[0] + ' to ' + dates[dates.length - 1] : 'Unknown period';\n\n// 3) Rankings (nulls go last)\nfunction bestBy(list, field, higherIsBetter) {\n  const valid = list.filter(function (x) { return x[field] !== null; });\n  valid.sort(function (a, b) { return higherIsBetter ? b[field] - a[field] : a[field] - b[field]; });\n  return valid;\n}\n\nfunction line(x) {\n  return '- ' + x.name +\n    ' | Impr: ' + x.impressions +\n    ' | Clicks: ' + x.clicks +\n    ' | Leads: ' + x.leads +\n    ' | Conv: ' + x.conversions +\n    ' | Spend: $' + x.spend.toFixed(2) +\n    ' | CTR: ' + fmt(x.ctr, 2, '%') +\n    ' | Conv. Rate: ' + fmt(x.conversion_rate, 2, '%') +\n    ' | CPL: ' + (x.cpl === null ? 'N/A (no leads)' : '$' + x.cpl.toFixed(2));\n}\n\nfunction rankLine(label, list, field, higherIsBetter, digits, prefix, suffix) {\n  const ranked = bestBy(list, field, higherIsBetter);\n  if (!ranked.length) return label + ': N/A';\n  const best = ranked[0];\n  const worst = ranked[ranked.length - 1];\n  const show = function (x) { return x.name + ' (' + (prefix || '') + x[field].toFixed(digits) + (suffix || '') + ')'; };\n  return label + ': best = ' + show(best) + '; worst = ' + show(worst);\n}\n\nconst out = [];\nout.push('DIGITAL MARKETING CAMPAIGN PERFORMANCE DATA');\nout.push('Reporting period: ' + period);\nout.push('Rows analysed: ' + rows.length + ' | Channels: ' + channels.length + ' | Campaigns: ' + campaigns.length);\nout.push('');\nout.push('OVERALL TOTALS & KPIs');\nout.push(line(overall));\nout.push('');\nout.push('PER-CHANNEL PERFORMANCE');\nchannels.forEach(function (c) { out.push(line(c)); });\nout.push('');\nout.push('PER-CAMPAIGN PERFORMANCE');\ncampaigns.forEach(function (c) { out.push(line(c)); });\nout.push('');\nout.push('CHANNEL RANKINGS');\nout.push(rankLine('CTR', channels, 'ctr', true, 2, '', '%'));\nout.push(rankLine('Conversion Rate', channels, 'conversion_rate', true, 2, '', '%'));\nout.push(rankLine('CPL (lower is better)', channels, 'cpl', false, 2, '$', ''));\nout.push('');\nout.push('CAMPAIGN RANKINGS');\nout.push(rankLine('CTR', campaigns, 'ctr', true, 2, '', '%'));\nout.push(rankLine('Conversion Rate', campaigns, 'conversion_rate', true, 2, '', '%'));\nout.push(rankLine('CPL (lower is better)', campaigns, 'cpl', false, 2, '$', ''));\nout.push('');\nout.push('Notes: CTR = clicks / impressions x 100; Conversion Rate = conversions / clicks x 100; CPL = spend / leads. N/A means the denominator was zero.');\n\nreturn [{\n  json: {\n    report_period: period,\n    report_summary: out.join(LF),\n    overall: overall,\n    channels: channels,\n    campaigns: campaigns,\n  },\n}];"
+      },
+      "id": "e2a65fd9-b029-4d88-a8d9-5c62539eeae1",
+      "name": "Calculate KPIs & Build Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6.1-terra"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a senior digital marketing analyst. Write concise, data-driven performance reports for marketing managers. Only use the numbers provided; never invent data. Treat N/A values as missing data and mention them where relevant."
+            },
+            {
+              "content": "=Create a concise marketing performance report from the data below.\n\nThe report body must contain these sections:\n1. Executive Summary - overall campaign performance in 3-5 sentences.\n2. Top Performers - best channels/campaigns based on CTR, Conversion Rate and CPL, with the key numbers.\n3. Under-Performers - weakest channels/campaigns on the same KPIs, with the key numbers.\n4. Recommendations - 3-6 specific, actionable steps to improve budget allocation and campaign results.\n\nReturn \"subject\" as a short email subject line including the reporting period, and \"body\" as clean email-ready HTML using only <h2>, <h3>, <p>, <ul>, <li>, <strong> and <table> tags.\n\nDATA:\n{{ $json.report_summary }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 4000,
+          "reasoning": {
+            "reasoningOptions": {
+              "effort": "low",
+              "summary": "none"
+            }
+          },
+          "textFormat": {
+            "textOptions": {
+              "type": "json_schema",
+              "name": "marketing_report",
+              "schema": "{\"type\":\"object\",\"properties\":{\"subject\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"}},\"required\":[\"subject\",\"body\"],\"additionalProperties\":false}",
+              "description": "Email subject and HTML body of the marketing performance report",
+              "strict": true
+            }
+          }
+        }
+      },
+      "id": "f3e1cdd8-8423-426d-a69d-8ac5532d6833",
+      "name": "Generate AI Report",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "ahmed1033792@gmail.com",
+        "subject": "={{ $json.output[0].content[0].text.subject }}",
+        "message": "={{ $json.output[0].content[0].text.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "41bf1098-3afd-4087-af53-c42b7707ed6a",
+      "name": "Send Report Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        0
+      ],
+      "webhookId": "ea7acce9-d17b-4afc-8016-5e133a20f6d3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KXo8g8WNr2DmRScF",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start Report": {
+      "main": [
+        [
+          {
+            "node": "Read Campaign Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Campaign Data": {
+      "main": [
+        [
+          {
+            "node": "Calculate KPIs & Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate KPIs & Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Generate AI Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Report": {
+      "main": [
+        [
+          {
+            "node": "Send Report Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d14d6143-e232-4645-a194-3e35820d3260",
+  "meta": {
+    "instanceId": "2d5c070355985576a7e5d0423b4423d7faff2f03668af94066e9f2fae11a40b2"
+  },
+  "nodeGroups": [],
+  "id": "xLoBF2uNlwMSiark",
+  "tags": []
+}
