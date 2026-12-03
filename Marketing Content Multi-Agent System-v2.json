@@ -1,0 +1,1032 @@
+{
+  "name": "Marketing Content Multi-Agent System",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8131117d-4b0d-4942-930e-282928ec911b",
+      "name": "Test Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1HRGT5m_6x9YgZTX5WDc-uFp9xXSJYSf0ivHeG9CiX-0",
+          "mode": "list",
+          "cachedResultName": "Campaign_Input_New",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HRGT5m_6x9YgZTX5WDc-uFp9xXSJYSf0ivHeG9CiX-0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1400807081,
+          "mode": "list",
+          "cachedResultName": "Campaigns",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HRGT5m_6x9YgZTX5WDc-uFp9xXSJYSf0ivHeG9CiX-0/edit#gid=1400807081"
+        },
+        "options": {}
+      },
+      "id": "28200c2c-6dcc-4b55-84e5-92153ee851bb",
+      "name": "Campaign Input",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "PDPskPgqVek2RWon",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write the social media post for this campaign.\nBrand name: {{ $(\"Campaign Input\").item.json.brand_name }}\nBrand voice: {{ $(\"Campaign Input\").item.json.brand_voice }}\nTarget audience: {{ $(\"Campaign Input\").item.json.target_audience }}\nCampaign goal: {{ $(\"Campaign Input\").item.json.campaign_goal }}\nPlatform: {{ $(\"Campaign Input\").item.json.platform }}\nTrend to ride: {{ $(\"Campaign Input\").item.json.trend }}\nOffer or product: {{ $(\"Campaign Input\").item.json.offer }}\nForbidden words (never use them): {{ $(\"Campaign Input\").item.json.forbidden_words }}\nOutput language: {{ $(\"Campaign Input\").item.json.language }}\nAttempt number: {{ $runIndex + 1 }} of 3\n{{ $runIndex > 0 ? \"THIS IS A REVISION. Previous headline: \" + $json.headline + \" | Previous body: \" + $json.body + \" | Previous call to action: \" + $json.cta + \" | Reviewer feedback you must fix: \" + $json.feedback : \"This is the first draft.\" }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are Agent 1, a senior social media copywriter. You write ONE ad or post based on the trend and the campaign details you receive. Rules: follow the brand voice exactly; adapt length and style to the platform (LinkedIn: professional, short paragraphs; Facebook: warmer and conversational; WhatsApp: very short and direct); connect the trend naturally to the offer without forcing it; make one clear promise only and never invent facts, prices, statistics or guarantees; never use any forbidden word; write in the requested output language; do NOT add hashtags (another agent handles them). If you receive reviewer feedback, fix every point in it while keeping what already worked. Return the headline, the body and the call to action as separate fields."
+        }
+      },
+      "id": "d5f3aa3f-d15b-4603-bf79-1245be95d7e3",
+      "name": "Agent 1 - Copywriter",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.8
+        }
+      },
+      "id": "a6285b00-45dd-4eea-a50b-5d36a9400cda",
+      "name": "Copywriter Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        256
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"headline\": \"short attention-grabbing first line\", \"body\": \"main message of the post\", \"cta\": \"clear call to action\" }"
+      },
+      "id": "a3ef3630-035e-489a-b6c1-8e70db1f982d",
+      "name": "Copywriter Output Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Choose the hashtags for this post.\nPlatform: {{ $(\"Campaign Input\").item.json.platform }}\nBrand name: {{ $(\"Campaign Input\").item.json.brand_name }}\nTrend: {{ $(\"Campaign Input\").item.json.trend }}\nTarget audience: {{ $(\"Campaign Input\").item.json.target_audience }}\nOutput language: {{ $(\"Campaign Input\").item.json.language }}\nForbidden words (never use them): {{ $(\"Campaign Input\").item.json.forbidden_words }}\nPost headline: {{ $json.output.headline }}\nPost body: {{ $json.output.body }}\nCall to action: {{ $json.output.cta }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are Agent 2, a social media SEO specialist. Your ONLY job is to choose suitable hashtags for a finished post. Never rewrite, comment on or add to the post text. Rules: LinkedIn 3 to 5 hashtags, Facebook 3 to 5, Instagram 8 to 12, WhatsApp 0 to 2; mix 1 or 2 broad hashtags, 2 or 3 niche hashtags that match the topic and audience, and 1 brand hashtag made from the brand name without spaces; every hashtag starts with # and has no spaces; use the language of the audience (Arabic and English mixed is fine for Egypt); never use a forbidden word; no duplicates; no misleading or unrelated trending tags."
+        }
+      },
+      "id": "951617d6-e471-4e71-863f-13ca13e1776c",
+      "name": "Agent 2 - SEO and Hashtags",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "2180d6a8-0e24-4d5a-bfbc-4f054a523cfe",
+      "name": "Hashtag Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        256
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"hashtags\": [\"#Example1\", \"#Example2\", \"#Example3\"] }"
+      },
+      "id": "03fce54c-4d83-4c96-8346-af3ed8584412",
+      "name": "Hashtag Output Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1264,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review this post before publishing.\nBrand name: {{ $(\"Campaign Input\").item.json.brand_name }}\nBrand voice: {{ $(\"Campaign Input\").item.json.brand_voice }}\nTarget audience: {{ $(\"Campaign Input\").item.json.target_audience }}\nCampaign goal: {{ $(\"Campaign Input\").item.json.campaign_goal }}\nPlatform: {{ $(\"Campaign Input\").item.json.platform }}\nOffer: {{ $(\"Campaign Input\").item.json.offer }}\nForbidden words: {{ $(\"Campaign Input\").item.json.forbidden_words }}\nRequired language: {{ $(\"Campaign Input\").item.json.language }}\n--- POST ---\nHeadline: {{ $(\"Agent 1 - Copywriter\").item.json.output.headline }}\nBody: {{ $(\"Agent 1 - Copywriter\").item.json.output.body }}\nCall to action: {{ $(\"Agent 1 - Copywriter\").item.json.output.cta }}\nHashtags: {{ $json.output.hashtags.join(\" \") }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are Agent 3, a strict brand and quality reviewer acting as the last gate before publishing. Check these six things: 1) the tone matches the brand voice; 2) the post supports the campaign goal and the call to action leads to it; 3) it is suitable for the platform and the target audience; 4) there are no forbidden words, invented facts, fake statistics or exaggerated promises; 5) the language is correct and free of mistakes; 6) the hashtags fit the post and the platform. Score from 1 to 10. Set approved to true ONLY if the score is 8 or higher and nothing in point 4 is violated. If not approved, list each problem in issues and write clear, actionable feedback that tells the copywriter exactly what to change. If approved, leave feedback as an empty string. Be fair but strict, and never rewrite the post yourself."
+        }
+      },
+      "id": "2f1288c5-17cc-4637-899c-ac7d482858f0",
+      "name": "Agent 3 - Reviewer (Quality Gate)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1536,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "8aec8a76-2ff2-43a4-85e9-c563e8d3769d",
+      "name": "Reviewer Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1536,
+        240
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"approved\": true, \"score\": 8, \"issues\": [\"short description of each problem found\"], \"feedback\": \"specific instructions to fix the problems, or an empty string if approved\" }"
+      },
+      "id": "fcfa1fb7-0816-4dbd-b6c3-e2932ff20aa3",
+      "name": "Reviewer Output Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1696,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cd-id",
+              "name": "campaign_id",
+              "type": "string",
+              "value": "={{ $(\"Campaign Input\").item.json.campaign_id ?? \"\" }}"
+            },
+            {
+              "id": "cd-attempt",
+              "name": "attempt",
+              "type": "number",
+              "value": "={{ $runIndex + 1 }}"
+            },
+            {
+              "id": "cd-headline",
+              "name": "headline",
+              "type": "string",
+              "value": "={{ $(\"Agent 1 - Copywriter\").item.json.output.headline }}"
+            },
+            {
+              "id": "cd-body",
+              "name": "body",
+              "type": "string",
+              "value": "={{ $(\"Agent 1 - Copywriter\").item.json.output.body }}"
+            },
+            {
+              "id": "cd-cta",
+              "name": "cta",
+              "type": "string",
+              "value": "={{ $(\"Agent 1 - Copywriter\").item.json.output.cta }}"
+            },
+            {
+              "id": "cd-hashtags-text",
+              "name": "hashtags_text",
+              "type": "string",
+              "value": "={{ $(\"Agent 2 - SEO and Hashtags\").item.json.output.hashtags.join(\" \") }}"
+            },
+            {
+              "id": "cd-score",
+              "name": "score",
+              "type": "number",
+              "value": "={{ $json.output.score }}"
+            },
+            {
+              "id": "cd-passed",
+              "name": "passed",
+              "type": "boolean",
+              "value": "={{ $json.output.approved === true && String($(\"Campaign Input\").item.json.forbidden_words ?? \"\").split(\",\").map(w => w.trim()).filter(w => w).filter(w => [$(\"Agent 1 - Copywriter\").item.json.output.headline, $(\"Agent 1 - Copywriter\").item.json.output.body, $(\"Agent 1 - Copywriter\").item.json.output.cta, $(\"Agent 2 - SEO and Hashtags\").item.json.output.hashtags.join(\" \")].join(\" \").toLowerCase().includes(w.toLowerCase())).length === 0 }}"
+            },
+            {
+              "id": "cd-feedback",
+              "name": "feedback",
+              "type": "string",
+              "value": "={{ ($json.output.feedback ?? \"\") + (String($(\"Campaign Input\").item.json.forbidden_words ?? \"\").split(\",\").map(w => w.trim()).filter(w => w).filter(w => [$(\"Agent 1 - Copywriter\").item.json.output.headline, $(\"Agent 1 - Copywriter\").item.json.output.body, $(\"Agent 1 - Copywriter\").item.json.output.cta, $(\"Agent 2 - SEO and Hashtags\").item.json.output.hashtags.join(\" \")].join(\" \").toLowerCase().includes(w.toLowerCase())).length > 0 ? \" Remove the forbidden words from the post.\" : \"\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ca4d59e-b29b-485d-b9bc-185d9119ae1a",
+      "name": "Check Draft",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1952,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "rp-passed",
+              "leftValue": "={{ $json.passed }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            },
+            {
+              "id": "rp-max",
+              "leftValue": "={{ $json.attempt }}",
+              "operator": {
+                "operation": "gte",
+                "type": "number"
+              },
+              "rightValue": 3
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "248227ee-ce27-42d1-b303-834cd057bed5",
+      "name": "Ready To Publish?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2224,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create the image for this approved social media post.\nBrand name: {{ $(\"Campaign Input\").item.json.brand_name }}\nBrand voice: {{ $(\"Campaign Input\").item.json.brand_voice }}\nTarget audience: {{ $(\"Campaign Input\").item.json.target_audience }}\nCampaign goal: {{ $(\"Campaign Input\").item.json.campaign_goal }}\nPlatform: {{ $(\"Campaign Input\").item.json.platform }}\nTrend to ride: {{ $(\"Campaign Input\").item.json.trend }}\nOffer or product: {{ $(\"Campaign Input\").item.json.offer }}\nPost language: {{ $(\"Campaign Input\").item.json.language }}\nPreferred visual style: {{ $(\"Campaign Input\").item.json.visual_style ?? \"not specified, choose what fits the brand voice\" }}\nBrand colors: {{ $(\"Campaign Input\").item.json.brand_colors ?? \"not specified\" }}\n--- APPROVED POST ---\nHeadline: {{ $json.headline }}\nBody: {{ $json.body }}\nCall to action: {{ $json.cta }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are Agent 4, a senior art director for social media. You receive a finished and approved post and you write ONE image prompt for an AI image generator. Rules: the image must visually express the main promise of the post and the offer, not just decorate it; it must match the brand voice, the brand colors if given, the target audience and the culture of the audience (Egypt unless stated otherwise); make the scene concrete: subject, setting, mood, lighting, camera angle and composition; leave clean empty space where the headline can be placed later; NEVER ask the image to contain any text, letters, numbers, logos, watermarks or UI screens (image models spell badly, especially in Arabic); do not show real people, celebrities, political symbols or copyrighted characters; do not invent product details, prices or claims that are not in the post; choose the aspect ratio by platform: Instagram 1:1 or 4:5, Facebook 1:1, LinkedIn 1.91:1 landscape, WhatsApp 1:1; write image_prompt in English because image models follow English best; write alt_text in the post language as one short sentence that describes the image for accessibility. Return visual_concept (one sentence), image_prompt, aspect_ratio and alt_text."
+        }
+      },
+      "id": "84ccb0e9-7bd0-4605-a172-50f828c08dc2",
+      "name": "Agent 4 - Visual Designer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2512,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.7
+        }
+      },
+      "id": "a853d71f-448a-41c0-8652-288234db5255",
+      "name": "Visual Designer Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2496,
+        448
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"visual_concept\": \"one sentence describing the idea of the image\", \"image_prompt\": \"detailed English prompt for the image generator\", \"aspect_ratio\": \"1:1\", \"alt_text\": \"short description of the image for accessibility\" }"
+      },
+      "id": "ee9aee81-ee3a-43c2-ae8d-c232c65f3417",
+      "name": "Visual Designer Output Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2656,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-image-2",
+          "cachedResultName": "GPT-IMAGE-2"
+        },
+        "prompt": "={{ $json.output.image_prompt }}\n\nAspect ratio: {{ $json.output.aspect_ratio }}. Do not include any text, letters, numbers or logos in the image.",
+        "options": {
+          "quality": "medium",
+          "size": "={{ String($json.output.aspect_ratio).startsWith('1.91') || String($json.output.aspect_ratio).startsWith('16') ? '1536x1024' : (String($json.output.aspect_ratio).startsWith('4:5') || String($json.output.aspect_ratio).startsWith('9') ? '1024x1536' : '1024x1024') }}"
+        }
+      },
+      "id": "ee891a90-5014-4230-889f-cf6570caabf4",
+      "name": "Generate Campaign Image",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        2848,
+        224
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Check Draft').item.json.campaign_id }}-{{ $now.toFormat('yyyyMMdd-HHmmss') }}.png",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "id": "19524790-6069-47f6-92dc-ccef5a10f7ae",
+      "name": "Upload Campaign Image",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3088,
+        224
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "H363CKpnKGq0eNTz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fo-id",
+              "name": "campaign_id",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.campaign_id }}"
+            },
+            {
+              "id": "fo-status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.passed ? \"approved\" : \"needs_human_review\" }}"
+            },
+            {
+              "id": "fo-brand",
+              "name": "brand_name",
+              "type": "string",
+              "value": "={{ $(\"Campaign Input\").item.json.brand_name }}"
+            },
+            {
+              "id": "fo-platform",
+              "name": "platform",
+              "type": "string",
+              "value": "={{ $(\"Campaign Input\").item.json.platform }}"
+            },
+            {
+              "id": "fo-headline",
+              "name": "headline",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.headline }}"
+            },
+            {
+              "id": "fo-body",
+              "name": "body",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.body }}"
+            },
+            {
+              "id": "fo-cta",
+              "name": "cta",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.cta }}"
+            },
+            {
+              "id": "fo-hashtags",
+              "name": "hashtags",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.hashtags_text }}"
+            },
+            {
+              "id": "fo-final",
+              "name": "final_post_text",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.headline }}\n\n{{ $('Check Draft').item.json.body }}\n\n{{ $('Check Draft').item.json.cta }}\n\n{{ $('Check Draft').item.json.hashtags_text }}"
+            },
+            {
+              "id": "fo-score",
+              "name": "quality_score",
+              "type": "number",
+              "value": "={{ $('Check Draft').item.json.score }}"
+            },
+            {
+              "id": "fo-attempts",
+              "name": "attempts_used",
+              "type": "number",
+              "value": "={{ $('Check Draft').item.json.attempt }}"
+            },
+            {
+              "id": "fo-feedback",
+              "name": "reviewer_feedback",
+              "type": "string",
+              "value": "={{ $('Check Draft').item.json.feedback }}"
+            },
+            {
+              "id": "fo-date",
+              "name": "created_at",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "fo-imgprompt",
+              "name": "image_prompt",
+              "type": "string",
+              "value": "={{ $('Agent 4 - Visual Designer').item.json.output.image_prompt }}"
+            },
+            {
+              "id": "fo-imgalt",
+              "name": "image_alt_text",
+              "type": "string",
+              "value": "={{ $('Agent 4 - Visual Designer').item.json.output.alt_text }}"
+            },
+            {
+              "id": "fo-img",
+              "name": "image",
+              "type": "string",
+              "value": "={{ '=IMAGE(\"https://lh3.googleusercontent.com/d/' + $('Upload Campaign Image').item.json.id + '\")' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "46519788-c221-4221-bf38-cd64a295d03c",
+      "name": "Final Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3568,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1HRGT5m_6x9YgZTX5WDc-uFp9xXSJYSf0ivHeG9CiX-0",
+          "mode": "list",
+          "cachedResultName": "Campaign_Input_New",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HRGT5m_6x9YgZTX5WDc-uFp9xXSJYSf0ivHeG9CiX-0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1193122892,
+          "mode": "list",
+          "cachedResultName": "Content",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HRGT5m_6x9YgZTX5WDc-uFp9xXSJYSf0ivHeG9CiX-0/edit#gid=1193122892"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "image": "={{ $json.image }}",
+            "image_prompt": "={{ $json.image_prompt }}",
+            "attempts_used": "={{ $json.attempts_used }}",
+            "body": "={{ $json.body }}",
+            "brand_name": "={{ $json.brand_name }}",
+            "campaign_id": "={{ $json.campaign_id }}",
+            "created_at": "={{ $json.created_at }}",
+            "cta": "={{ $json.cta }}",
+            "final_post_text": "={{ $json.final_post_text }}",
+            "hashtags": "={{ $json.hashtags }}",
+            "headline": "={{ $json.headline }}",
+            "image_alt_text": "={{ $json.image_alt_text }}",
+            "platform": "={{ $json.platform }}",
+            "quality_score": "={{ $json.quality_score }}",
+            "reviewer_feedback": "={{ $json.reviewer_feedback }}",
+            "status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "campaign_id",
+              "id": "campaign_id",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "status",
+              "id": "status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "brand_name",
+              "id": "brand_name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "platform",
+              "id": "platform",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "headline",
+              "id": "headline",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "body",
+              "id": "body",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "cta",
+              "id": "cta",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "hashtags",
+              "id": "hashtags",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "final_post_text",
+              "id": "final_post_text",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "quality_score",
+              "id": "quality_score",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "attempts_used",
+              "id": "attempts_used",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "reviewer_feedback",
+              "id": "reviewer_feedback",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "created_at",
+              "id": "created_at",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "image_prompt",
+              "id": "image_prompt",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "image_alt_text",
+              "id": "image_alt_text",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "image",
+              "id": "image",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "5a5001e7-82c2-46b6-9ea9-1bc8ed2fa8c7",
+      "name": "Save To Content Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3792,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "PDPskPgqVek2RWon",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "share",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "permissionsUi": {
+          "permissionsValues": {
+            "role": "reader",
+            "type": "anyone"
+          }
+        },
+        "options": {}
+      },
+      "id": "a1d4e416-5319-4372-a9b4-dfd2e2ff40a2",
+      "name": "Share Campaign Image",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3328,
+        224
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "H363CKpnKGq0eNTz",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Test Run": {
+      "main": [
+        [
+          {
+            "node": "Campaign Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Campaign Input": {
+      "main": [
+        [
+          {
+            "node": "Agent 1 - Copywriter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 1 - Copywriter": {
+      "main": [
+        [
+          {
+            "node": "Agent 2 - SEO and Hashtags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copywriter Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 1 - Copywriter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copywriter Output Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agent 1 - Copywriter",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 2 - SEO and Hashtags": {
+      "main": [
+        [
+          {
+            "node": "Agent 3 - Reviewer (Quality Gate)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hashtag Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 2 - SEO and Hashtags",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hashtag Output Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agent 2 - SEO and Hashtags",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 3 - Reviewer (Quality Gate)": {
+      "main": [
+        [
+          {
+            "node": "Check Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reviewer Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 3 - Reviewer (Quality Gate)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reviewer Output Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agent 3 - Reviewer (Quality Gate)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Draft": {
+      "main": [
+        [
+          {
+            "node": "Ready To Publish?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready To Publish?": {
+      "main": [
+        [
+          {
+            "node": "Agent 4 - Visual Designer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent 1 - Copywriter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 4 - Visual Designer": {
+      "main": [
+        [
+          {
+            "node": "Generate Campaign Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visual Designer Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 4 - Visual Designer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visual Designer Output Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Agent 4 - Visual Designer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Campaign Image": {
+      "main": [
+        [
+          {
+            "node": "Upload Campaign Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Output": {
+      "main": [
+        [
+          {
+            "node": "Save To Content Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Campaign Image": {
+      "main": [
+        [
+          {
+            "node": "Share Campaign Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share Campaign Image": {
+      "main": [
+        [
+          {
+            "node": "Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "d04ab3d5-019d-4eb4-b041-b6f86d36c6f6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "56c9503b0a26209a3393dbfdf48c3824ab6648efac3969dae77bc158333bdf37"
+  },
+  "nodeGroups": [],
+  "id": "mH3QzXJgnkCoWahg",
+  "tags": []
+}
