@@ -1,0 +1,189 @@
+{
+  "name": "Posting on Social Media - Dispatcher",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "00099fe7-1ae8-4d7d-a362-78548d79c1ac",
+      "name": "Trigger - Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -16,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0",
+          "mode": "list",
+          "cachedResultName": "Social Media posts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Scheduled"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "94329992-9f32-4d77-a667-2c5759cf7a7b",
+      "name": "Sheet - Get Scheduled Posts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zM1q3kKXblfsDk5Y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.ID || \"\").trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "id": "6e47fcd9-d61b-44f8-8871-aa86ed50c755"
+            },
+            {
+              "leftValue": "={{ (() => {\n  const s = String($json[\"Publish Date\"] || \"\").replace(/\\s*\\/\\s*/g, \"/\").replace(/\\s+/g, \" \").trim();\n  if (!s.includes(\":\")) return false;\n  const zone = $now.zoneName;\n  const formats = [\"d/M/yyyy H:mm\", \"d/M/yyyy H:mm:ss\", \"d/M/yyyy h:mm a\", \"yyyy-MM-dd H:mm\", \"yyyy-MM-dd H:mm:ss\"];\n  let d = null;\n  for (const f of formats) {\n    const t = DateTime.fromFormat(s, f, { zone });\n    if (t.isValid) { d = t; break; }\n  }\n  if (!d) {\n    const t = DateTime.fromISO(s.replace(\" \", \"T\"), { zone });\n    if (t.isValid) d = t;\n  }\n  return !!d && d <= $now;\n})() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "7f9bf546-2640-4770-b7ef-86c426e8dddb"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cb7bb5a6-d25d-4e8e-b6ba-30300b828d7b",
+      "name": "Check - Keep Due Posts",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        432,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "LVi8rBsL1ay1DH82",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/LVi8rBsL1ay1DH82",
+          "cachedResultName": "Project Task"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "96e5d8cf-1bb1-45bb-a7f4-c2f8db3be753",
+      "name": "Run - Process Each Post",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        656,
+        224
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Sheet - Get Scheduled Posts": {
+      "main": [
+        [
+          {
+            "node": "Check - Keep Due Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check - Keep Due Posts": {
+      "main": [
+        [
+          {
+            "node": "Run - Process Each Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger - Schedule": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Get Scheduled Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9ba7d55c-67d6-4e86-96dc-b84cb6fad769",
+  "meta": {
+    "instanceId": "e4ca7ebea905572ae0ce0315dbd109435600d1b11527735708ed07614f93c1f5"
+  },
+  "nodeGroups": [],
+  "id": "uHbvNJxS0yRqvNrt",
+  "tags": []
+}

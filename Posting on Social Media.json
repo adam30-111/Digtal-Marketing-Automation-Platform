@@ -1,0 +1,2049 @@
+{
+  "name": "Posting on Social Media",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "2d0f5d64-ce19-4d11-ae70-833b4bc142f5",
+      "name": "Get Scheduled rows in sheet",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -64,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = $input.all().map((item, index) => {\n  const j = { ...item.json };\n  let url = (j['Image URL'] || '').toString().trim();\n  if (url) {\n    let id = null;\n    let m = url.match(/drive\\.google\\.com\\/file\\/d\\/([^\\/\\?]+)/);\n    if (m) id = m[1];\n    if (!id) {\n      m = url.match(/drive\\.google\\.com\\/(?:open|uc)\\?(?:.*&)?id=([^&]+)/);\n      if (m) id = m[1];\n    }\n    if (id) {\n      j['Image URL'] = 'https://drive.google.com/uc?export=download&id=' + id;\n    }\n  }\n  return { json: j, pairedItem: { item: index } };\n});\nreturn out;"
+      },
+      "id": "44ae1e58-c903-4a9e-bda7-237aeb5f13af",
+      "name": "Normalize Image URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a1f0c3d2-0000-4000-8000-000000000001",
+              "leftValue": "={{ (() => {\n  const s = String($json[\"Publish Date\"] || \"\").replace(/\\s*\\/\\s*/g, \"/\").replace(/\\s+/g, \" \").trim();\n  if (!s.includes(\":\")) return false;\n  const zone = $now.zoneName;\n  const formats = [\"d/M/yyyy H:mm\", \"d/M/yyyy H:mm:ss\", \"d/M/yyyy h:mm a\", \"yyyy-MM-dd H:mm\", \"yyyy-MM-dd H:mm:ss\"];\n  let d = null;\n  for (const f of formats) {\n    const t = DateTime.fromFormat(s, f, { zone });\n    if (t.isValid) { d = t; break; }\n  }\n  if (!d) {\n    const t = DateTime.fromISO(s.replace(\" \", \"T\"), { zone });\n    if (t.isValid) d = t;\n  }\n  return !!d && d <= $now;\n})() }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            },
+            {
+              "id": "a1f0c3d2-0000-4000-8000-000000000002",
+              "leftValue": "={{ String($json.ID || '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "528a3ee2-352f-4c08-a252-e08415e37f78",
+      "name": "Check - Is Post Due?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        384,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0",
+          "mode": "list",
+          "cachedResultName": "Social Media Posts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Pending Approval",
+            "ID": "={{ $('Get Scheduled rows in sheet').item.json.ID }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Platform",
+              "displayName": "Platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Content",
+              "displayName": "Content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Image URL",
+              "displayName": "Image URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Publish Date",
+              "displayName": "Publish Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Post URL",
+              "displayName": "Post URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "94c78d79-bcf0-4f42-b49a-401746d74c6e",
+      "name": "Sheet - Set Pending Approval",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        1952
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zM1q3kKXblfsDk5Y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($('Normalize Image URL').item.json['Image URL'] || '').toString().trim() }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No Media"
+        }
+      },
+      "id": "62df7ddc-8fd6-49c2-a509-476a7a999afb",
+      "name": "Approval - Route Preview Media",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        832,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "5193189427",
+        "file": "={{ $('Normalize Image URL').item.json['Image URL'].toString().trim() }}",
+        "additionalFields": {
+          "caption": "=Preview for row {{ $('Get Scheduled rows in sheet').item.json.ID }}"
+        }
+      },
+      "id": "d22fd0a2-d061-4e75-98a6-c4682fcdea8f",
+      "name": "Approval - Preview Photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1056,
+        2032
+      ],
+      "webhookId": "0bb773ac-1275-445a-bdb0-c7f4b63cf0e1",
+      "credentials": {
+        "telegramApi": {
+          "id": "gIZXd1TefBpfVFaH",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "5193189427",
+        "message": "=📢 New post awaiting approval\n\nID: {{ $('Get Scheduled rows in sheet').item.json.ID || '—' }}\nCampaign ID: {{ $('Get Scheduled rows in sheet').item.json['Campaign ID'] || '—' }}\nPlatform: {{ $('Get Scheduled rows in sheet').item.json.Platform || '—' }}\nContent: {{ $('Get Scheduled rows in sheet').item.json.Content || '—' }}\nHashtags: {{ $('Get Scheduled rows in sheet').item.json.Hashtags || '—' }}\nImage URL: {{ $('Get Scheduled rows in sheet').item.json['Image URL'] || '—' }}\nPublish Date: {{ $('Get Scheduled rows in sheet').item.json['Publish Date'] || '—' }}\nReview Status: {{ $('Get Scheduled rows in sheet').item.json['Review Status'] || '—' }}\nStatus: {{ $('Get Scheduled rows in sheet').item.json.Status || '—' }}\n\nPlease approve or reject.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "bf80aca4-5a05-479d-adc3-56da3a28e441",
+      "name": "Approval - Ask for Approval",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        1952
+      ],
+      "webhookId": "eed8f691-df2f-42c0-89ba-09748e2f45e5",
+      "credentials": {
+        "telegramApi": {
+          "id": "gIZXd1TefBpfVFaH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "894d292a-bb14-4796-a814-e3fa6fb4dc31",
+              "leftValue": "={{ $json.data ? $json.data.approved === true : $json.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9a42e67e-2c06-4701-9fa2-4daaf6ba5d99",
+      "name": "Approval - Is Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1504,
+        1952
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0",
+          "mode": "list",
+          "cachedResultName": "Social Media Posts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Approved",
+            "ID": "={{ $('Get Scheduled rows in sheet').item.json.ID }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Platform",
+              "displayName": "Platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Content",
+              "displayName": "Content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Image URL",
+              "displayName": "Image URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Publish Date",
+              "displayName": "Publish Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Post URL",
+              "displayName": "Post URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "63cc42c0-6031-4669-9700-6a5ccae2dda3",
+      "name": "Sheet - Set Approved",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1728,
+        1408
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zM1q3kKXblfsDk5Y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Get Scheduled rows in sheet').item.json.Platform }}",
+                    "rightValue": "=Telegram",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c623afea-37e0-4979-9e3b-bf48bde47c17"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Telegram"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "c05ec17b-0efe-4aaf-8069-e841a22b5ad8",
+                    "leftValue": "={{ ($('Get Scheduled rows in sheet').item.json.Platform || '').toString().trim() }}",
+                    "rightValue": "LinkedIn",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "LinkedIn"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f7c7637a-41dc-4e66-9f32-85c9e8f7d003",
+                    "leftValue": "={{ ($('Get Scheduled rows in sheet').item.json.Platform || '').toString().trim() }}",
+                    "rightValue": "Facebook",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Facebook"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($('Get Scheduled rows in sheet').item.json.Platform || '').toString().trim() }}",
+                    "rightValue": "Instagram",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Instagram"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($('Get Scheduled rows in sheet').item.json.Platform || '').toString().trim() }}",
+                    "rightValue": "Threads",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Threads"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18eb17d6-69c7-4929-996d-c83443c8424e",
+      "name": "Route - By Platform",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1952,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($('Normalize Image URL').item.json['Image URL'] || '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d0b70720-3254-4e83-ae8c-225f64b56985",
+      "name": "Telegram - Has Image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2848,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "@test_posts_automation",
+        "file": "={{ $('Normalize Image URL').item.json['Image URL'].toString().trim() }}",
+        "additionalFields": {
+          "caption": "={{ $('Get Scheduled rows in sheet').item.json.Content }}\n\n{{ $('Get Scheduled rows in sheet').item.json.Hashtags }}"
+        }
+      },
+      "id": "34c53ac3-737d-400c-807f-992ea4acc25b",
+      "name": "Telegram - Post Photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3072,
+        320
+      ],
+      "webhookId": "bb87116d-636a-47a8-8517-4774b27d83ae",
+      "credentials": {
+        "telegramApi": {
+          "id": "gIZXd1TefBpfVFaH",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0",
+          "mode": "list",
+          "cachedResultName": "Social Media Posts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ $('Get Scheduled rows in sheet').item.json.ID }}",
+            "Status": "Published",
+            "Published At": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "Platform Post ID": "={{ (() => { const p = String($('Get Scheduled rows in sheet').item.json.Platform || '').trim(); const r = $json.result || $json; if (p === 'Telegram') return r.message_id; if (p === 'LinkedIn') return $json.urn || $json.id; if (p === 'Instagram' && $json.id) return $json.id; return ($json.permalink && String($json.permalink).includes('threads')) ? $('Threads - Publish').item.json.id : ($json.permalink ? $('IG - Publish').item.json.id : ($json.post_id || $json.id)); })() }}",
+            "Post URL": "={{ (() => { const p = String($('Get Scheduled rows in sheet').item.json.Platform || '').trim(); const r = $json.result || $json; if (p === 'Telegram') return (r.chat && r.chat.username) ? 'https://t.me/' + r.chat.username + '/' + r.message_id : ''; if (p === 'LinkedIn') return 'https://www.linkedin.com/feed/update/' + ($json.urn || $json.id); return $json.permalink || ('https://facebook.com/' + ($json.post_id || $json.id)); })() }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Published At",
+              "displayName": "Published At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Platform Post ID",
+              "displayName": "Platform Post ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Post URL",
+              "displayName": "Post URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5985b389-a264-486e-8d08-4c6fa013bc5a",
+      "name": "Sheet - Set Published",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3296,
+        1072
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zM1q3kKXblfsDk5Y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0",
+          "mode": "list",
+          "cachedResultName": "Social Media Posts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ $('Get Scheduled rows in sheet').item.json.ID }}",
+            "Status": "Failed",
+            "Error": "={{ $json.error ? ($json.error.message || (typeof $json.error === 'string' ? $json.error : JSON.stringify($json.error))) : 'Instagram requires an image' }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Error",
+              "displayName": "Error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "cd522f5c-29f0-4ee3-90fc-6eddf2341019",
+      "name": "Sheet - Set Failed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3296,
+        1520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zM1q3kKXblfsDk5Y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "5193189427",
+        "text": "=Publish failed for row {{ $('Normalize Image URL').item.json.ID }} on {{ $('Normalize Image URL').item.json.Platform }} ❌❌❌❌❌",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a23c2e9e-4286-430a-876f-efdf03c02d87",
+      "name": "Alert - Notify Publish Failure",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        1520
+      ],
+      "webhookId": "e6a5955e-d054-4106-838a-5aef3642a2c8",
+      "credentials": {
+        "telegramApi": {
+          "id": "gIZXd1TefBpfVFaH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "@test_posts_automation",
+        "text": "={{ $('Get Scheduled rows in sheet').item.json.Content }}\n\n{{ $('Get Scheduled rows in sheet').item.json.Hashtags }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "557485f4-3170-411f-b475-25a97190ea73",
+      "name": "Telegram - Post Text",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3072,
+        544
+      ],
+      "webhookId": "0bdc873e-a40f-44d7-b8aa-c5dd99a99b5e",
+      "credentials": {
+        "telegramApi": {
+          "id": "gIZXd1TefBpfVFaH",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($('Normalize Image URL').item.json['Image URL'] || '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d44e48ec-e612-404f-83ef-e55a201c08da",
+      "name": "LinkedIn - Has Image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2624,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Normalize Image URL').item.json['Image URL'].toString().trim() }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "aecfda5d-0d9a-4216-a484-e04704ab0d48",
+      "name": "LinkedIn - Download Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2848,
+        800
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "person": "ITLU3SRH5J",
+        "text": "={{ $('Get Scheduled rows in sheet').item.json.Content }}",
+        "shareMediaCategory": "IMAGE",
+        "additionalFields": {
+          "visibility": "PUBLIC"
+        }
+      },
+      "id": "3c13095f-dac3-41e7-9405-cf6fa1d5b98b",
+      "name": "LinkedIn - Post Image",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        3072,
+        736
+      ],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "GVkntFWyWKk57cs4",
+          "name": "LinkedIn account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "person": "ITLU3SRH5J",
+        "text": "={{ $('Get Scheduled rows in sheet').item.json.Content + ' ' + ($('Get Scheduled rows in sheet').item.json.Hashtags || '') }}",
+        "additionalFields": {
+          "visibility": "PUBLIC"
+        }
+      },
+      "id": "629a036e-0da3-48db-9396-209f7372ba91",
+      "name": "LinkedIn - Post Text",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        3072,
+        1072
+      ],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "GVkntFWyWKk57cs4",
+          "name": "LinkedIn account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "59c2ac85-017e-495b-a33c-f29a8df9b86b",
+                    "leftValue": "={{ $('Normalize Image URL').item.json['Image URL'] }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Text"
+        }
+      },
+      "id": "7a0fdb1b-29e1-4cfa-a30e-591785abb0e8",
+      "name": "Facebook - Route by Media Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2848,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/1555659460957510/photos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $('Normalize Image URL').item.json['Image URL'] }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Get Scheduled rows in sheet').item.json.Content }}\n\n{{ $('Get Scheduled rows in sheet').item.json.Hashtags }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7c780b03-0d4d-4c9b-984a-24fe58ddb17c",
+      "name": "Facebook - Post Photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3072,
+        1264
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OdoVDKuWhXPMjOoZ",
+          "name": "Facebook Page Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/1555659460957510/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "message",
+              "value": "={{ $('Get Scheduled rows in sheet').item.json.Content }}\n\n{{ $('Get Scheduled rows in sheet').item.json.Hashtags }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d0d659f-1d1b-4584-a828-54f9e02db638",
+      "name": "FB – Text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3072,
+        1456
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OdoVDKuWhXPMjOoZ",
+          "name": "Facebook Page Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize Image URL').item.json['Image URL'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10c29002-e2d5-4aaf-9ebc-fecd0153244f",
+      "name": "Instagram - Has Image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2176,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/17841480304949370/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $('Normalize Image URL').item.json['Image URL'] }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Get Scheduled rows in sheet').item.json.Content }}\n\n{{ $('Get Scheduled rows in sheet').item.json.Hashtags }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "77aaeca2-6a2b-4958-bbb8-7ead7eed3301",
+      "name": "IG - Create Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2400,
+        1904
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "v0ePBPfZe9rADdzI",
+          "name": "Instagram Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "89c5f69f-1ff6-44f0-b6fa-f5eb1ae1b5e0",
+      "name": "Instagram - Wait 10s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2624,
+        1984
+      ],
+      "webhookId": "e3162c10-f6d7-48c3-82df-c697651019c0"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/17841480304949370/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('IG - Create Container').item.json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "24bd7eb6-ea8b-41f3-8c11-d2ae98e6fe69",
+      "name": "IG - Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2848,
+        1984
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "v0ePBPfZe9rADdzI",
+          "name": "Instagram Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v21.0/{{ $('IG - Publish').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permalink"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3e575f4f-cf53-4048-a398-ecdf09f0ed2f",
+      "name": "IG - Permalink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3072,
+        1904
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "v0ePBPfZe9rADdzI",
+          "name": "Instagram Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.threads.net/v1.0/29815015121437675/threads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "={{ String($('Normalize Image URL').item.json['Image URL'] || '').trim() ? 'IMAGE' : 'TEXT' }}"
+            },
+            {
+              "name": "image_url",
+              "value": "={{ String($('Normalize Image URL').item.json['Image URL'] || '').trim() }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('Get Scheduled rows in sheet').item.json.Content }}"
+            },
+            {
+              "name": "topic_tag",
+              "value": "={{ (String($('Get Scheduled rows in sheet').item.json.Hashtags || '').split(/[\\s,]+/).map(t => t.replace(/^#+/, '').replace(/[.&]/g, '')).filter(Boolean)[0] || '').slice(0, 50) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "336bc53b-7b5b-4f8e-8993-67367fa5b449",
+      "name": "Threads - Create Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2400,
+        2336
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CYTcYFWzBlyxtasq",
+          "name": "Threads Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "id": "81589adb-cbd2-4c52-a8de-9368ab4b7c14",
+      "name": "Threads - Wait for Processing",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2624,
+        2416
+      ],
+      "webhookId": "d73eaea0-1329-4c29-99e9-fc9d400380f5"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.threads.net/v1.0/29815015121437675/threads_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"creation_id\": \"{{ $('Threads - Create Container').item.json.id }}\" }",
+        "options": {}
+      },
+      "id": "4edcea05-0191-4140-aecf-0f48ae8883f7",
+      "name": "Threads - Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2848,
+        2416
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CYTcYFWzBlyxtasq",
+          "name": "Threads Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.threads.net/v1.0/{{ $('Threads - Publish').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permalink"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8a1b7a5a-d7c0-4ad4-ad35-f58d92958f7a",
+      "name": "Threads - Get Permalink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3072,
+        2528
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CYTcYFWzBlyxtasq",
+          "name": "Threads Token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0",
+          "mode": "list",
+          "cachedResultName": "Social Media Posts",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FLtww2L-holL4ci87bwFWSGPeMgdvTCoz__oGCGvFN0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ $('Get Scheduled rows in sheet').item.json.ID }}",
+            "Status": "Rejected"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Platform",
+              "displayName": "Platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Content",
+              "displayName": "Content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Image URL",
+              "displayName": "Image URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Publish Date",
+              "displayName": "Publish Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Post URL",
+              "displayName": "Post URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a9b79782-09de-4541-b28b-b91e916bc9ea",
+      "name": "Sheet - Set Rejected",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1728,
+        2048
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zM1q3kKXblfsDk5Y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "5193189427",
+        "text": "=Publish Success for row {{ $('Normalize Image URL').item.json.ID }} on {{ $('Normalize Image URL').item.json.Platform }} ✔✔✔✔✔✔",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9c21defc-9961-43e0-a529-2626b6e86210",
+      "name": "Alert - Notify Publish Success",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        1072
+      ],
+      "webhookId": "7efc4004-c981-4305-bb0b-85c8d90851cd",
+      "credentials": {
+        "telegramApi": {
+          "id": "gIZXd1TefBpfVFaH",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get Scheduled rows in sheet": {
+      "main": [
+        [
+          {
+            "node": "Normalize Image URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Image URL": {
+      "main": [
+        [
+          {
+            "node": "Check - Is Post Due?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check - Is Post Due?": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Pending Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Set Pending Approval": {
+      "main": [
+        [
+          {
+            "node": "Approval - Route Preview Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval - Route Preview Media": {
+      "main": [
+        [
+          {
+            "node": "Approval - Preview Photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approval - Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval - Preview Photo": {
+      "main": [
+        [
+          {
+            "node": "Approval - Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval - Ask for Approval": {
+      "main": [
+        [
+          {
+            "node": "Approval - Is Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval - Is Approved?": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Set Approved": {
+      "main": [
+        [
+          {
+            "node": "Route - By Platform",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route - By Platform": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Has Image?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LinkedIn - Has Image?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Facebook - Route by Media Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Instagram - Has Image?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Threads - Create Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram - Has Image?": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Post Photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram - Post Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram - Post Photo": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Set Failed": {
+      "main": [
+        [
+          {
+            "node": "Alert - Notify Publish Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram - Post Text": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn - Has Image?": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn - Download Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LinkedIn - Post Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn - Download Image": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn - Post Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn - Post Image": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn - Post Text": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook - Route by Media Type": {
+      "main": [
+        [
+          {
+            "node": "Facebook - Post Photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB – Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook - Post Photo": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB – Text": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram - Has Image?": {
+      "main": [
+        [
+          {
+            "node": "IG - Create Container",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG - Create Container": {
+      "main": [
+        [
+          {
+            "node": "Instagram - Wait 10s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram - Wait 10s": {
+      "main": [
+        [
+          {
+            "node": "IG - Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG - Publish": {
+      "main": [
+        [
+          {
+            "node": "IG - Permalink",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG - Permalink": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Threads - Create Container": {
+      "main": [
+        [
+          {
+            "node": "Threads - Wait for Processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Threads - Wait for Processing": {
+      "main": [
+        [
+          {
+            "node": "Threads - Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Threads - Publish": {
+      "main": [
+        [
+          {
+            "node": "Threads - Get Permalink",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Threads - Get Permalink": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Set Published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Set Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Set Published": {
+      "main": [
+        [
+          {
+            "node": "Alert - Notify Publish Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timezone": "Africa/Cairo"
+  },
+  "versionId": "e76891a1-4578-4eeb-b1d8-5b8d69535d8d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "e4ca7ebea905572ae0ce0315dbd109435600d1b11527735708ed07614f93c1f5"
+  },
+  "nodeGroups": [],
+  "id": "LVi8rBsL1ay1DH82",
+  "tags": []
+}
