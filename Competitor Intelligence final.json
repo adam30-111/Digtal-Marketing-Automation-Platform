@@ -1,0 +1,683 @@
+{
+  "name": "Competitor Intelligence",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Marks the run as failed and names the row that failed\nconst runs = name => {\n  const all = [];\n  for (let run = 0; ; run++) {\n    try { all.push($(name).all(0, run).map(i => i.json)); } catch (e) { break; }\n  }\n  return all;\n};\n// rows that passed the filter, in the order they were scraped\nconst rows = runs('Active & Supported?1').flat();\nconst problems = [];\nruns('Apify Scrape1').forEach((items, n) => {\n  const row = rows[n] || {};\n  for (const j of items) {\n    if (j.error) problems.push(`${row.competitor_id} / ${row.platform} / ${row.handle || row.profile_url}: ${j.errorDescription || j.error.message || j.error}`);\n  }\n});\nfor (const items of runs('Save Posts1')) {\n  for (const j of items) {\n    if (j.error) problems.push('Save: ' + (j.error.message || j.error));\n  }\n}\nif (problems.length) throw new Error(problems.length + ' problem(s). ' + problems.slice(0, 5).join(' | '));\nreturn [{ json: { status: 'ok' } }];"
+      },
+      "id": "f8ee5be3-9e5f-4d5d-a861-276ecba3fe4c",
+      "name": "Report Errors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4973752c-85a6-41c9-a44b-ea7ec0446aed",
+              "leftValue": "={{ Boolean(String($json.query.brand || '').trim()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "62bb8681-2614-424f-9b8d-a624e7e87275",
+      "name": "Has Brand?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        1824
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: 'Add the brand parameter, for example ?brand=vodafone_eg' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "b3dcc277-f325-4a8f-aa15-cd9091d57a33",
+      "name": "Missing Brand",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 12
+            }
+          ]
+        }
+      },
+      "id": "cf52a974-d1a4-4fec-8dbe-dab12ac999f0",
+      "name": "Every 12h1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        1504
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1TtRGe21KiU_ZnlU5NRJXDq5006tqD4E2pAI_T4dqexw",
+          "mode": "list",
+          "cachedResultName": "competitors sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1TtRGe21KiU_ZnlU5NRJXDq5006tqD4E2pAI_T4dqexw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 646548043,
+          "mode": "list",
+          "cachedResultName": "Competitors",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1TtRGe21KiU_ZnlU5NRJXDq5006tqD4E2pAI_T4dqexw/edit#gid=646548043"
+        },
+        "options": {}
+      },
+      "id": "dba36542-8ec7-46cb-8267-1c3de82ef823",
+      "name": "Get Competitors1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        656,
+        1504
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ARjGyXAOXmtnmKGw",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "711d628d-c7be-4647-88e4-3f7c7476af12",
+      "name": "Loop Over Items1",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        1504
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0000000-0000-4000-8000-000000000101",
+              "leftValue": "={{ String($json.active).trim().toUpperCase() }}",
+              "rightValue": "TRUE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c0000000-0000-4000-8000-000000000103",
+              "leftValue": "={{ (() => { const p = String($json.platform).trim().toLowerCase(); if (['linkedin','facebook','instagram'].includes(p)) return Boolean($json.profile_url); if (['threads','telegram'].includes(p)) return Boolean($json.handle || $json.profile_url); return false; })() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1101c36-0f8a-4008-a3f4-2cd4c6825175",
+      "name": "Active & Supported?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.apify.com/v2/acts/' + ({ linkedin: 'harvestapi~linkedin-profile-posts', facebook: 'apify~facebook-posts-scraper', instagram: 'apify~instagram-scraper', threads: 'futurizerush~meta-threads-scraper', telegram: 'mrdoe~telegram-channel-scraper' })[String($json.platform).trim().toLowerCase()] + '/run-sync-get-dataset-items' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ linkedin: { targetUrls: [$json.profile_url], maxPosts: 10, postedLimit: 'month', includeQuotePosts: true, includeReposts: false, scrapeComments: false, scrapeReactions: false }, facebook: { startUrls: [{ url: $json.profile_url }], resultsLimit: 10, onlyPostsNewerThan: '1 month', captionText: false }, instagram: { directUrls: [$json.profile_url], resultsType: 'posts', resultsLimit: 10, onlyPostsNewerThan: '1 month', addParentData: false }, threads: { mode: 'user', usernames: [$json.handle || $json.profile_url], max_posts: 10 }, telegram: { channels: [$json.handle || $json.profile_url], maxResults: 10 } })[String($json.platform).trim().toLowerCase()] }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "b048eb2b-3cd0-490a-8288-6438216e37d0",
+      "name": "Apify Scrape1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        1360
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "yl23M6CCj3BY4dGU",
+          "name": "Query Auth account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const comp = $('Loop Over Items1').first().json;\nconst platform = String(comp.platform).trim().toLowerCase();\nconst now = new Date().toISOString();\n// null = the platform did not give this number\nconst num = v => (v === undefined || v === null || v === '' || isNaN(Number(v))) ? null : Number(v);\n\nconst mappers = {\n  linkedin: r => r.id && (!r.type || r.type === 'post') && {\n    id: r.id, url: r.linkedinUrl, text: r.content, at: r.postedAt?.date,\n    media: r.postVideo ? 'video' : (r.postImages?.length > 1 ? 'carousel' : (r.postImages?.length ? 'image' : 'text')),\n    likes: r.engagement?.likes, comments: r.engagement?.comments, shares: r.engagement?.shares },\n  facebook: r => (r.postId || r.facebookId) && {\n    id: r.postId || r.facebookId, url: r.url || r.topLevelUrl, text: r.text, at: r.time, media: 'text',\n    likes: r.likes, comments: r.comments, shares: r.shares, views: r.viewsCount },\n  instagram: r => (r.id || r.shortCode) && {\n    id: r.id || r.shortCode, url: r.url || ('https://www.instagram.com/p/' + r.shortCode + '/'), text: r.caption, at: r.timestamp,\n    media: ({ video: 'video', sidecar: 'carousel' })[String(r.type || '').toLowerCase()] || 'image',\n    tags: r.hashtags, likes: r.likesCount, comments: r.commentsCount, views: r.videoViewCount ?? r.videoPlayCount },\n  threads: r => r.post_code && {\n    id: r.post_code, url: r.post_url, text: r.text_content, at: r.created_at,\n    media: r.media_type === 'photo' ? 'image' : (r.media_type || 'text'),\n    tags: r.hashtags, likes: r.like_count, comments: r.reply_count,\n    shares: (r.repost_count == null && r.quote_count == null) ? null : Number(r.repost_count || 0) + Number(r.quote_count || 0),\n    views: r.view_count },\n  // Telegram message numbers repeat across channels, so the channel is part of the ID\n  telegram: r => r.messageId && r.channel?.username && {\n    id: r.channel.username + '/' + r.messageId, url: r.url, text: r.text,\n    at: r.postedAt ? r.postedAt.replace(' ', 'T') + ':00Z' : null,\n    media: r.mediaType === 'photo' ? 'image' : (r.mediaType || 'text'), views: r.viewsCount }\n};\n\nconst out = [];\nfor (const { json: r } of $input.all()) {\n  const p = mappers[platform](r);\n  if (!p) continue;\n  const text = String(p.text || '');\n  const found = text.match(/#[\\p{L}\\p{M}\\p{N}_]+/gu) || [];\n  const extra = (p.tags || []).map(t => '#' + String(t).replace(/^#/, ''));\n  const d = p.at ? new Date(p.at) : null;\n  out.push({ json: {\n    competitor_id: comp.competitor_id,\n    platform,\n    post_id: String(p.id),\n    post_url: p.url,\n    title: text.slice(0, 100),\n    text,\n    hashtags: JSON.stringify([...new Set(found.concat(extra))]),\n    media_type: p.media,\n    posted_at: d && !isNaN(d) ? d.toISOString() : null,\n    metrics: JSON.stringify({ likes: num(p.likes), comments: num(p.comments), shares: num(p.shares), views: num(p.views) }),\n    language: /[؀-ۿ]/.test(text) ? 'ar' : 'en',\n    scraped_at: now\n  } });\n}\nreturn out.length ? out : [{ json: { post_id: null } }];"
+      },
+      "id": "1c578c01-f63b-44cc-9af9-553a8bec9b4e",
+      "name": "Normalize Social1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "name"
+        },
+        "table": {
+          "__rl": true,
+          "value": "competitor_posts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "platform",
+            "post_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "competitor_id",
+              "displayName": "competitor_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "post_id",
+              "displayName": "post_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "post_url",
+              "displayName": "post_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "hashtags",
+              "displayName": "hashtags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "object",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "media_type",
+              "displayName": "media_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "metrics",
+              "displayName": "metrics",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "object",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "scraped_at",
+              "displayName": "scraped_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "queryBatching": "independently"
+        }
+      },
+      "id": "b331af65-e1c5-492f-b1be-65b647843d76",
+      "name": "Save Posts1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2000,
+        1440
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "88cLqObS7Bn41H0J",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "path": "competitor-insights",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "0a4b30cd-0e33-4deb-b689-c3cdb9baa300",
+      "name": "Insights Request1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        432,
+        1824
+      ],
+      "webhookId": "8801da97-9479-43c7-92dd-0d8969dda691"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n(SELECT COALESCE(json_agg(t ORDER BY t.platform, t.rn), '[]'::json) FROM (\n  SELECT * FROM (\n    SELECT post_id, post_url, title, platform, posted_at,\n      (metrics->>'views')::bigint AS views,\n      (metrics->>'likes')::bigint AS likes,\n      (metrics->>'comments')::bigint AS comments,\n      (metrics->>'shares')::bigint AS shares,\n      ROW_NUMBER() OVER (\n        PARTITION BY platform\n        ORDER BY\n          GREATEST((metrics->>'likes')::bigint,0)\n          + GREATEST((metrics->>'comments')::bigint,0)\n          + GREATEST((metrics->>'shares')::bigint,0) DESC,\n          (metrics->>'views')::bigint DESC NULLS LAST,\n          posted_at DESC\n      ) AS rn\n    FROM competitor_posts\n    WHERE competitor_id = $1\n      AND posted_at >= NOW() - INTERVAL '1 month'\n  ) x\n  WHERE rn <= 2\n) t) AS top_posts,\n(SELECT COALESCE(json_agg(h), '[]'::json) FROM (\n  SELECT tag, COUNT(*) AS uses\n  FROM competitor_posts, jsonb_array_elements_text(hashtags) AS tag\n  WHERE competitor_id = $1\n  GROUP BY tag ORDER BY uses DESC LIMIT 15\n) h) AS top_hashtags,\n(SELECT COALESCE(json_agg(r), '[]'::json) FROM (\n  SELECT platform, tag, COUNT(*) AS uses, COUNT(DISTINCT competitor_id) AS competitors\n  FROM competitor_posts, jsonb_array_elements_text(hashtags) AS tag\n  WHERE posted_at >= NOW() - INTERVAL '7 days'\n  GROUP BY platform, tag ORDER BY competitors DESC, uses DESC LIMIT 40\n) r) AS latest_trends",
+        "options": {
+          "queryReplacement": "={{ $json.query.brand }}"
+        }
+      },
+      "id": "d02a6a47-4da9-46d8-a3cf-b645fb7f1e4d",
+      "name": "Query Insights1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        880,
+        1728
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "88cLqObS7Bn41H0J",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { brand: $('Insights Request1').first().json.query.brand, generated_at: new Date().toISOString(), top_posts: $json.top_posts, top_hashtags: $json.top_hashtags, latest_trends: $json.latest_trends } }}",
+        "options": {}
+      },
+      "id": "77685c7f-af76-475e-9d61-2ece36320df7",
+      "name": "Send Insights1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1104,
+        1728
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0000000-0000-4000-8000-000000000104",
+              "leftValue": "={{ Boolean($json.post_id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a9b0abcf-9414-4f5f-b517-e171a0a26feb",
+      "name": "Has Posts?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1776,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM competitor_posts\nWHERE id NOT IN (\n  SELECT id FROM (\n    SELECT id,\n      ROW_NUMBER() OVER (\n        PARTITION BY competitor_id, platform\n        ORDER BY\n          GREATEST((metrics->>'likes')::bigint,0)\n          + GREATEST((metrics->>'comments')::bigint,0)\n          + GREATEST((metrics->>'shares')::bigint,0) DESC,\n          (metrics->>'views')::bigint DESC NULLS LAST,\n          posted_at DESC\n      ) AS rn\n    FROM competitor_posts\n    WHERE posted_at >= NOW() - INTERVAL '1 month'\n      AND platform IN ('facebook','instagram','threads','linkedin')\n  ) x\n  WHERE rn <= 2\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1104,
+        1168
+      ],
+      "id": "72876cba-afbb-4229-bc34-1c44c7ee9871",
+      "name": "Execute a SQL query1",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "88cLqObS7Bn41H0J",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Has Brand?": {
+      "main": [
+        [
+          {
+            "node": "Query Insights1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Missing Brand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 12h1": {
+      "main": [
+        [
+          {
+            "node": "Get Competitors1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Competitors1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Active & Supported?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Active & Supported?1": {
+      "main": [
+        [
+          {
+            "node": "Apify Scrape1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Scrape1": {
+      "main": [
+        [
+          {
+            "node": "Normalize Social1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Social1": {
+      "main": [
+        [
+          {
+            "node": "Has Posts?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Posts1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insights Request1": {
+      "main": [
+        [
+          {
+            "node": "Has Brand?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Insights1": {
+      "main": [
+        [
+          {
+            "node": "Send Insights1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Posts?1": {
+      "main": [
+        [
+          {
+            "node": "Save Posts1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Report Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4e8e0f38-8bbe-4af0-b543-20c78e3c4341",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "127b81fe063c249dda5de5d74595e15ce70ba1500443ff5a330b860a53b6de64"
+  },
+  "nodeGroups": [],
+  "id": "NiIOpeK0Keo3exTi",
+  "tags": []
+}
