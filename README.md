@@ -4,7 +4,7 @@
 
 ### Scrape competitors. Write the content. Approve it. Publish it. Qualify the leads. Measure everything.
 
-**One platform that creates content and runs ad campaigns, built by a team of six.**
+**A platform where companies book marketing campaigns, built by a team of six.**
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange?style=for-the-badge)
 ![Team](https://img.shields.io/badge/team-6%20members-blue?style=for-the-badge)
@@ -13,7 +13,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-data-336791?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Qdrant](https://img.shields.io/badge/Qdrant-vector%20memory-DC244C?style=for-the-badge)
 
-[Overview](#-overview) · [Architecture](#-architecture) · [Modules](#-the-six-modules) · [Tech Stack](#-tech-stack) · [Getting Started](#-getting-started) · [Roadmap](#-roadmap) · [Team](#-team)
+[Overview](#-overview) · [Architecture](#-architecture) · [Modules](#-the-six-modules) · [Lead Tracking](#-lead-tracking) · [Tech Stack](#-tech-stack) · [Getting Started](#-getting-started) · [Roadmap](#-roadmap) · [Team](#-team)
 
 </div>
 
@@ -21,14 +21,16 @@
 
 ## 💡 Overview
 
-Marketing teams spend their time on the same loop: research competitors, write posts, tag them, get them approved, publish, answer the leads that come in, then dig through numbers to see what worked.
+Companies come to the platform and book a marketing campaign. The platform then runs the loop for them: research competitors, write posts, tag them, get them approved, publish, answer the leads that come in, and report what worked.
 
-This project automates that whole loop. It is split into **six independent modules**, one per team member. Each module has a clear input and output, so the pieces can be built in parallel and wired together through shared storage and webhooks.
+The project is split into **six independent modules**, one per team member. Each module has a clear input and output, so the pieces can be built in parallel and wired together through shared storage and webhooks.
+
+Every record carries a `company_id` and a `campaign_id`, so one company's brand voice, content and leads never mix with another's.
 
 | Step | What happens | Module |
 |------|--------------|--------|
 | 🔍 **Listen** | Collect competitor data from social media | Scraper |
-| ✍️ **Create** | Write posts and ads from trends, add hashtags, review quality | Multi-Agent Content System |
+| ✍️ **Create** | Write posts from trends, add hashtags, review quality | Multi-Agent Content System |
 | 📣 **Publish** | Schedule, get human approval, post through platform APIs | Auto-Publisher |
 | 🧠 **Remember** | Store brand voice and past campaign results, keep data clean | Data Layer |
 | 💬 **Convert** | Receive leads, classify them, hand the good ones to sales | Leads Chatbot |
@@ -40,7 +42,8 @@ This project automates that whole loop. It is split into **six independent modul
 
 ```mermaid
 flowchart LR
-    A[🔍 1. Competitor Scraper] -->|clean competitor data| D[(🧠 4. Data Layer<br/>PostgreSQL + Qdrant)]
+    CO[🏢 Company<br/>books a campaign] --> D
+    A[🔍 1. Competitor Scraper] -->|normalized competitor data| D[(🧠 4. Data Layer<br/>PostgreSQL + Qdrant)]
     D -->|trends + brand voice| B
 
     subgraph B[✍️ 2. Multi-Agent Content System]
@@ -49,18 +52,20 @@ flowchart LR
     end
 
     B -->|approved content| C
+    B -->|rejected| R[❌ Marked rejected<br/>in the sheet]
 
     subgraph C[📣 3. Auto-Publisher]
         direction TB
-        C1[Schedule<br/>Google Sheets / Airtable] --> C2[Human approval<br/>Slack / Telegram] --> C3[Publish via APIs<br/>LinkedIn · Facebook · WhatsApp]
+        C1[Schedule<br/>Google Sheets / Airtable] --> C2[Human approval<br/>Slack / Telegram] --> C3[Publish via APIs<br/>LinkedIn · Facebook]
     end
 
-    C -->|live ads and posts| E[💬 5. Leads Chatbot<br/>WhatsApp / Telegram]
+    C2 -->|rejected| R
+    C -->|posts with lead link| E[💬 5. Leads Chatbot<br/>WhatsApp / Telegram]
     E -->|qualified leads| S[(CRM / Google Sheets)]
     S -->|handoff| SALES[👤 Sales team]
 
-    C -->|engagement, clicks, conversions| F[📊 6. Analytics<br/>Dashboard + Reports]
-    E --> F
+    C -->|post_id + engagement| F[📊 6. Analytics<br/>Dashboard + Reports]
+    E -->|leads by content_id| F
     F -->|insights| D
     F -->|daily / weekly report| M[📧 Marketing manager<br/>Email / Slack]
 ```
@@ -75,7 +80,7 @@ The loop closes at the Data Layer: what the analytics module learns feeds back i
 Pulls competitor data from social media so the content agents have real trends to work from.
 
 - Collects posts, engagement, posting times and hashtags from competitor pages
-- Outputs structured records for the Data Layer
+- Does the **first cleaning pass**: unifies fields and formats into structured records
 - Respects platform terms and rate limits
 
 ### 2️⃣ Multi-Agent Content System ✍️
@@ -83,27 +88,31 @@ Three agents with strict, separate jobs:
 
 | Agent | Role | Does | Does not |
 |-------|------|------|----------|
-| **Agent 1** | ✍️ Copywriter | Writes the text of an ad or post based on current trends | Pick hashtags |
+| **Agent 1** | ✍️ Copywriter | Writes the text of a post based on current trends | Pick hashtags |
 | **Agent 2** | 🏷 SEO & Hashtags | Adds the right hashtags and keywords | Rewrite the copy |
-| **Agent 3** | ✅ Reviewer / Quality Gate | Checks the content against the brand identity and the campaign goal, then approves or sends it back | Publish |
+| **Agent 3** | ✅ Reviewer / Quality Gate | Checks the content against the brand identity and the campaign goal, then approves or rejects it | Publish |
 
 ### 3️⃣ Auto-Publisher 📣
 Gets approved content out the door, with a human in the loop.
 
 - 🗓 **Schedule:** an automatic posting calendar connected to **Google Sheets** or **Airtable**
 - 🙋 **Approval:** alerts on **Slack / Telegram** so a person approves before anything goes live (Human-in-the-loop)
-- 🔌 **Publishing:** automatic posting through platform APIs: **LinkedIn**, **Facebook**, **WhatsApp lead generation**
+- ❌ **Rejection:** rejected content is marked `rejected` in the sheet, with a `rejection_reason`, and stops there
+- 🔗 **Lead link:** adds the `lead_link` to the end of the post text
+- 🔌 **Publishing:** normal (organic) posts through platform APIs: **LinkedIn** and **Facebook**
+- 🆔 **After publishing:** saves the platform's `post_id` next to the `content_id`
 
 ### 4️⃣ Data Layer 🧠
 The memory of the whole platform.
 
 - 🗄 **PostgreSQL / Qdrant** store campaign history: **brand voice** and **past campaign performance**
-- 🧹 **Python cleaning and transformation pipelines** remove duplicates and clean the scraped data before anything else uses it
+- 🧹 **Python cleaning and transformation pipelines** do the **second cleaning pass**: remove duplicates and prepare the data before anything else uses it
 
 ### 5️⃣ Leads Chatbot 💬
-Manages the leads that arrive from ads.
+Manages the leads that arrive from posts.
 
 - Receives messages on **WhatsApp / Telegram** (for example through Green API)
+- Reads the `content_id` from the first message to know which post brought the lead
 - **Classifies** every lead as `Qualified` or `Unqualified`
 - Saves lead data to a **CRM or Google Sheets**
 - **Hands important leads to the sales team** right away
@@ -113,7 +122,32 @@ Closes the loop.
 
 - Collects results: **Engagement Rate**, **Clicks**, **Conversions**
 - 📈 An **interactive dashboard** shows campaign performance and the most successful posts
-- 📨 A **script analyses performance** and sends a **daily or weekly report** to the marketing manager by **email or Slack**, with suggestions for the next ads
+- 📨 A **script analyses performance** and sends a **daily or weekly report** to the marketing manager by **email or Slack**, with suggestions for the next posts
+
+---
+
+## 🔗 Lead Tracking
+
+A post does not create a lead by itself. The person taps the link in the post and sends the pre-filled message to the chatbot.
+
+1. Each piece of content gets a `content_id` **before** publishing.
+2. The publisher adds a link containing that ID to the end of the post.
+3. The person taps it, WhatsApp opens with the message ready, and they send it.
+4. The chatbot reads the ID, asks its questions and classifies the lead.
+
+| Column | Example |
+|--------|---------|
+| `company_id` | `CO01` |
+| `campaign_id` | `CM01` |
+| `content_id` | `C123` |
+| `post_text` | The post and its hashtags |
+| `status` | `pending` / `approved` / `rejected` / `published` |
+| `rejection_reason` | Empty unless rejected |
+| `wa_number` | `2010XXXXXXXX` (the number connected to the chatbot) |
+| `lead_link` | `https://wa.me/2010XXXXXXXX?text=...C123` |
+| `post_id` | Filled after publishing |
+
+For Telegram, the link is `https://t.me/<bot>?start=C123`.
 
 ---
 
@@ -127,7 +161,7 @@ Closes the loop.
 | Storage | PostgreSQL, Qdrant |
 | Scheduling | Google Sheets, Airtable |
 | Approvals and alerts | Slack, Telegram |
-| Publishing | LinkedIn API, Facebook API, WhatsApp |
+| Publishing | LinkedIn API, Facebook API |
 | Lead intake | WhatsApp (Green API), Telegram |
 | Analytics | Dashboard + Python reporting script |
 
@@ -145,7 +179,8 @@ Closes the loop.
 ├── 04-data-layer/           # DB schema, cleaning pipelines, vector memory
 ├── 05-leads-chatbot/        # Lead intake, classification, handoff
 ├── 06-analytics/            # Dashboard and report script
-├── docs/                    # Diagrams and shared notes
+├── docs/                    # Diagrams, handoff schemas, shared notes
+├── docker-compose.yml       # Shared services
 ├── .env.example             # Variable names only, never real values
 └── README.md
 ```
@@ -177,19 +212,20 @@ cd 01-scraper
 
 ---
 
-## 🔗 How the Modules Connect
+## 🤝 How the Modules Connect
 
 | From | To | Handoff |
 |------|----|---------|
-| Scraper | Data Layer | Cleaned competitor records |
+| Company booking | Data Layer | Company, campaign goal, brand voice |
+| Scraper | Data Layer | Normalized competitor records |
 | Data Layer | Content Agents | Trends, brand voice, past performance |
-| Content Agents | Auto-Publisher | Approved post text and hashtags |
-| Auto-Publisher | Leads Chatbot | Ads and posts that bring in leads |
+| Content Agents | Auto-Publisher | Post text, hashtags, `content_id`, status |
+| Auto-Publisher | Leads Chatbot | Posts with a lead link |
 | Leads Chatbot | CRM / Sales | Qualified leads |
-| Publisher + Chatbot | Analytics | Engagement, clicks, conversions, lead counts |
+| Publisher + Chatbot | Analytics | `post_id`, engagement, clicks, conversions, lead counts |
 | Analytics | Data Layer and manager | Insights stored as memory, reports sent out |
 
-Agree on the data format at each handoff early (JSON schema or table), then build against it.
+Agree on the data format at each handoff early (JSON schema or table) and keep it in `docs/`.
 
 ---
 
@@ -200,6 +236,7 @@ Agree on the data format at each handoff early (JSON schema or table), then buil
 - [ ] **Phase 3: Wire it together.** Scraper → Data Layer → Agents → Publisher
 - [ ] **Phase 4: Close the loop.** Leads chatbot and analytics feed back into memory
 - [ ] **Phase 5: Polish.** Demo flow, docs, cleanup
+- [ ] **Later: Paid ads.** Budget, targeting and launch through the Meta Marketing API
 
 ---
 
@@ -207,16 +244,16 @@ Agree on the data format at each handoff early (JSON schema or table), then buil
 
 | # | Module | Owner |
 |---|--------|-------|
-| 1 | Competitor Web Scraper | _name_ |
-| 2 | Multi-Agent Content System | _name_ |
-| 3 | Auto-Publisher | _name_ |
-| 4 | Data Layer | _name_ |
-| 5 | Leads Chatbot | _name_ |
-| 6 | Campaign Analytics | _name_ |
+| 1 | Competitor Web Scraper | Ahmed Medhat |
+| 2 | Multi-Agent Content System | Sufyan Wael |
+| 3 | Auto-Publisher | Adam Sameh |
+| 4 | Data Layer | Ahmed Ayman |
+| 5 | Leads Chatbot | Mohamed Araby |
+| 6 | Campaign Analytics | Karim Sherif |
 
 ---
 
-## 🤝 Contributing
+## 🌿 Contributing
 
 1. Work in your own module folder and branch (`feature/<module>-<what>`).
 2. Keep the handoff format agreed with the neighbouring modules.
